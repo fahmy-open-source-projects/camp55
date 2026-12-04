@@ -169,3 +169,14 @@ table.t tr:last-child td { border-bottom: 0; }
 .banner b { display: block; margin-bottom: 2px; }
 .guide p { font-size: 15px; line-height: 1.75; color: #3f4d5b; margin: 8px 0 0; }
 .guide h3 { margin-top: 18px; font-size: 16px; }
+
+.set.extra .n { color: var(--teal); }
+.set.low input[data-k$=":reps"] { color: var(--warn); }
+.setbar { display: flex; gap: 18px; margin-top: 6px; }
+.setbar .mute { color: var(--mute); }
+.up { color: var(--teal); }
+.down { color: #c0553f; }
+.last b { font-weight: 700; }
+.cal button.beyond b::after { content: '★'; font-size: 11px; margin-left: 2px; }
+table.t tr[data-act] { cursor: pointer; }
+.exlist .n .small { font-weight: 500; }
