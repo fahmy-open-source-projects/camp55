@@ -246,9 +246,9 @@ function renderToday() {
   const P = plan(n), L = log(n), st = dayStats(n);
   const d = dateOf(n);
   let h = '';
-  if (tn < 1) h += `<div class="banner"><b>الكامب يبدأ بعد ${1 - tn} يوم</b>تقدر تتصفح الجدول وتجهز.</div>`;
-  if (tn > TOTAL && n === TOTAL) h += `<div class="banner"><b>الكامب خلص 🎉</b>شوف صفحة Progress وسجل قياس اليوم 55.</div>`;
-  if (!bmr()) h += `<div class="banner"><b>أضف بيانات InBody</b>عشان نحسب السعرات. من تبويب <b style="display:inline">Me</b>.</div>`;
+  if (tn < 1) h += `<div class="banner ar"><b>الكامب يبدأ بعد ${1 - tn} يوم</b>تقدر تتصفح الجدول وتجهز.</div>`;
+  if (tn > TOTAL && n === TOTAL) h += `<div class="banner ar"><b>الكامب خلص 🎉</b>شوف صفحة Progress وسجل قياس اليوم 55.</div>`;
+  if (!bmr()) h += `<div class="banner ar"><b>أضف بيانات InBody</b>عشان نحسب السعرات. من تبويب <b style="display:inline">Me</b>.</div>`;
   h += `<div class="top"><div class="daynum">${pad(n)}</div><div class="t"><div class="wk">${esc(P.week)}</div><h1>${esc(P.title)}</h1></div>
     <div class="d"><b class="ar">${AR_DAYS[d.getDay()]}</b><span>${ddmmyyyy(d)}</span></div></div>
     <div class="nav">${n > 1 ? `<button data-act="prev">‹ Day ${n - 1}</button>` : ''}
