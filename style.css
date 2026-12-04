@@ -180,3 +180,6 @@ table.t tr:last-child td { border-bottom: 0; }
 .cal button.beyond b::after { content: '★'; font-size: 11px; margin-left: 2px; }
 table.t tr[data-act] { cursor: pointer; }
 .exlist .n .small { font-weight: 500; }
+.sh { flex-wrap: wrap; row-gap: 2px; }
+.sh .nm { order: 4; flex-basis: 100%; color: var(--mute); }
+.sh .dur { margin-left: auto; }

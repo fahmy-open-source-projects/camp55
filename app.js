@@ -94,6 +94,10 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
 const fmt = (n, d = 0) => n == null ? '–' : Number(n).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: 0 });
 const pad = n => String(n).padStart(2, '0');
+const t12 = hm => { const [h, m] = hm.split(':').map(Number); return `${h % 12 || 12}:${pad(m)} ${h < 12 ? 'AM' : 'PM'}`; };
+const range12 = r => r.split(' – ').map(t12).join(' – ');
+const dur = m => { m = Math.round(+m || 0); if (m < 60) return `${m} min`; const h = Math.floor(m / 60), r = m % 60; return r ? `${h} h ${r} min` : `${h} h`; };
+const durS = s => dur(parseInt(s, 10));
 const parseLocal = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const dateOf = n => new Date(parseLocal(S.profile.start).getTime() + (n - 1) * DAY_MS + 3600000);
 const ddmmyyyy = d => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
@@ -273,7 +277,7 @@ function renderToday() {
     ${n < TOTAL ? `<button data-act="next">Day ${n + 1} ›</button>` : ''}</div>
     <div class="ticks">${ticks(n)}</div>
     <div class="sum"><div><b>${st.sessDone}/${st.sessTotal}</b><span>Sessions</span></div><div><b>${st.sets}/${st.planned}</b><span>Sets</span></div>
-    <div><b>${st.cardio || 0}<small style="font-size:12px"> min</small></b><span>Cardio</span></div><div><b>${st.kcal == null ? '–' : '≈' + fmt(st.kcal)}</b><span>kcal</span></div></div>`;
+    <div><b>${st.cardio >= 60 ? esc(dur(st.cardio)) : `${st.cardio || 0}<small style="font-size:12px"> min</small>`}</b><span>Cardio</span></div><div><b>${st.kcal == null ? '–' : '≈' + fmt(st.kcal)}</b><span>kcal</span></div></div>`;
   P.sessions.forEach(s => { h += renderSession(n, s); });
   h += `<div class="tip ar">${esc(P.tips[0])}</div>`;
   h += `<div class="sect">Daily check-in</div><div class="card"><div class="fields">
@@ -289,17 +293,17 @@ function fld(key, label, val, ph = '') {
 function renderSession(n, s) {
   const L = peek(n)?.s?.[s.n] || {};
   const done = sessionDone(L);
-  let h = `<section class="sess"><div class="sh"><span class="tag">SESSION ${s.n}</span><span class="time">${esc(s.time)}</span><span class="nm">${esc(s.name)}</span><span class="dur">${esc(s.dur)}</span></div>`;
+  let h = `<section class="sess"><div class="sh"><span class="tag">SESSION ${s.n}</span><span class="time">${esc(range12(s.time))}</span><span class="nm">${esc(s.name)}</span><span class="dur">${esc(durS(s.dur))}</span></div>`;
   h += `<div class="ctl">`;
   if (done) {
-    h += `<span class="donebadge">${CHECK.replace('<svg', '<svg width="20" height="20" style="stroke:var(--teal);stroke-width:3;fill:none"')}Done</span>
-      <label class="row small mute">min <input class="mininput" type="text" inputmode="numeric" data-k="s:${n}:${s.n}:doneMin" value="${esc(sessionMinutes(L))}"></label>
+    h += `<span class="donebadge">${CHECK.replace('<svg', '<svg width="20" height="20" style="stroke:var(--teal);stroke-width:3;fill:none"')}Done · ${esc(dur(sessionMinutes(L)))}</span>
+      <label class="row small mute">edit min <input class="mininput" type="text" inputmode="numeric" data-k="s:${n}:${s.n}:doneMin" value="${esc(sessionMinutes(L))}"></label>
       <label class="row small mute">RPE <input class="mininput" type="text" inputmode="numeric" data-k="s:${n}:${s.n}:rpe" value="${esc(L.rpe ?? '')}"></label>
       <span class="sp"></span><button class="linkbtn" data-act="undo" data-n="${n}" data-s="${s.n}">Reopen</button>`;
   } else if (L.start) {
     h += `<span class="clock" data-clock="${L.start}">0:00</span><span class="sp"></span><button class="btn warn" data-act="finish" data-n="${n}" data-s="${s.n}">Finish session</button>`;
   } else {
-    h += `<button class="btn" data-act="start" data-n="${n}" data-s="${s.n}">Start session</button><button class="linkbtn" data-act="markdone" data-n="${n}" data-s="${s.n}">Mark done (${esc(s.dur)})</button>`;
+    h += `<button class="btn" data-act="start" data-n="${n}" data-s="${s.n}">Start session</button><button class="linkbtn" data-act="markdone" data-n="${n}" data-s="${s.n}">Mark done (${esc(durS(s.dur))})</button>`;
   }
   h += `</div>`;
   const kc = sessionKcal(n, s);
@@ -422,7 +426,7 @@ function renderProgress() {
   const cw = Math.floor((clampDay(todayNum()) - 1) / 7);
   let h = `<h1 style="font-size:28px">Progress</h1>
   <div class="big"><div><b>${sess}<small class="mute" style="font-size:15px">/83</small></b><span>Visits done</span></div><div><b>${fmt(sets)}</b><span>Working sets</span></div>
-  <div><b>${kcal ? '≈' + fmt(kcal) : '–'}</b><span>kcal burned (est.)</span></div><div><b>${fmt(cardio)}<small class="mute" style="font-size:15px"> min</small></b><span>Cardio</span></div>
+  <div><b>${kcal ? '≈' + fmt(kcal) : '–'}</b><span>kcal burned (est.)</span></div><div><b>${cardio >= 60 ? esc(dur(cardio)) : `${fmt(cardio)}<small class="mute" style="font-size:15px"> min</small>`}</b><span>Cardio</span></div>
   <div><b>${fmt(vol / 1000, 1)}<small class="mute" style="font-size:15px"> t</small></b><span>Volume lifted (kg × reps)</span></div><div><b>${streak}</b><span>Day streak</span></div></div>`;
   h += progressExtras();
   h += `<div class="sect">kcal per week</div><div class="bars">${weekly.map((w, i) => `<div><b>${w.kcal ? fmt(w.kcal) : ''}</b><i class="${i === cw ? 'cur' : ''}" style="height:${w.kcal / wmax * 85}%"></i></div>`).join('')}</div>
@@ -575,7 +579,7 @@ function renderMe() {
     <p class="small" style="margin:0">Everything is stored only on this device (IndexedDB, mirrored to local storage). Nothing is sent to any server.${est === true ? ' Persistent storage: <b>granted</b>.' : est === false ? ' Persistent storage: not granted by the browser.' : ''}</p>
     <p class="small mute ar" style="margin:8px 0 0">لو مسحت التطبيق من الموبايل البيانات بتتمسح معاه. اعمل Backup كل أسبوع وخليه في Files أو iCloud.</p>
     <div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn" data-act="export">Export backup</button><label class="btn ghost" style="display:inline-flex;align-items:center">Import backup<input type="file" accept="application/json,.json" data-act="import" hidden></label></div>
-    ${S.meta.lastExport ? `<p class="small mute" style="margin:8px 0 0">Last backup: ${new Date(S.meta.lastExport).toLocaleString()}</p>` : ''}
+    ${S.meta.lastExport ? `<p class="small mute" style="margin:8px 0 0">Last backup: ${new Date(S.meta.lastExport).toLocaleString('en-US', { hour12: true, dateStyle: 'medium', timeStyle: 'short' })}</p>` : ''}
     <button class="linkbtn" style="margin-top:14px;color:#b4483c" data-act="wipe">Erase all data…</button></div>`;
   $view.innerHTML = h;
 }
