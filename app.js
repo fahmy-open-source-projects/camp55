@@ -6,7 +6,7 @@ const DAY_MS = 86400000;
 const AR_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const SHORT = { 'Push Strength': 'Push S', 'Pull Strength': 'Pull S', 'Legs Strength': 'Legs S', 'Recovery': 'Recovery',
   'Push Hypertrophy': 'Push H', 'Pull Hypertrophy': 'Pull H', 'Legs Hypertrophy': 'Legs H' };
-const DEFAULT_PROFILE = { start: '2026-12-04', weight: null, height: null, age: null, sex: 'M', bmr: null, smm: null, fat: null, pbf: null, visceral: null, ibDate: '' };
+const DEFAULT_PROFILE = { start: '2026-12-05', weight: null, height: null, age: null, sex: 'M', bmr: null, smm: null, fat: null, pbf: null, visceral: null, ibDate: '' };
 
 /* ---------- storage: IndexedDB + localStorage mirror ---------- */
 const DB = (() => {
@@ -778,7 +778,7 @@ function stopRest() { clearInterval(ui.restTimer); $rest.hidden = true; ui.rest 
 
 /* ---------- guide ---------- */
 const GUIDE = [
-  ['How to use', 'الجمعة والسبت والاثنين والأربعاء زيارتان في أول سبعة أسابيع. يوم الجمعة الجيم يفتح بعد الساعة 3 عصراً، فالحديد 3:30 العصر والكارديو 9 بالليل. الأحد والثلاثاء والخميس زيارة واحدة مساءً. آخر ستة أيام زيارة واحدة. المواعيد مقترحة من 4 ديسمبر؛ لو بدأت في جمعة أخرى حرّك التواريخ بنفس الترتيب.'],
+  ['How to use', 'السبت والأحد والثلاثاء والخميس زيارتان في أول سبعة أسابيع، والسبت الحديد الساعة 12 الضهر. الاثنين والأربعاء والجمعة زيارة واحدة مساءً، والجمعة الساعة 6:30 بالليل لأن الجيم يفتح بعد الساعة 3 عصراً. آخر ستة أيام زيارة واحدة. المواعيد مقترحة من 5 ديسمبر؛ لو بدأت في سبت آخر حرّك التواريخ بنفس الترتيب.'],
   ['قواعد الحديد', 'التمارين وترتيبها من ملف برنامج الـ6 أيام Push Pull Legs، صفحات 3–15. عدد المجموعات والعدات مطابق للأصل في كل الأسابيع. العدات الأصلية محفوظة، باستثناء تحديد عدات رفع الرجل وزمن البلانك لأن الملف لم يحددها. العقلة والديبس بمساعدة أو وزن الجسم قبل إضافة الأوزان.'],
   ['', 'RIR يعني عدد العدات المتبقية قبل الفشل، والهدف RIR 1–2 في معظم المجموعات زي الأصل. لا تختبر أقصى وزن. زوّد الوزن بأصغر زيادة فقط عندما تكمل العدات بتكنيك جيد وبنفس RIR. الراحة 2–3 دقائق للمركبات الثقيلة و60–90 ثانية للعزل، و90–120 ثانية للمركبات المتوسطة.'],
   ['قواعد الكارديو والمفاصل', 'المشي بميل بسيط هو الأساس. ابدأ بسرعة 4–5 كم/ساعة وميل 1–3%، وزد تدريجياً حسب الراحة. لا تتعلق بالمقابض. السلم اختياري بسرعة منخفضة وخطوة كاملة، وليس في أيام الرجل. العجلة بديل ممتاز عند التعب؛ اضبط ارتفاع المقعد بحيث تبقى الركبة مثنية قليلاً عند أسفل الدواسة. لا يوجد كارديو مضمون أنه خالٍ من خطر الإصابة.'],
@@ -792,6 +792,7 @@ const GUIDE = [
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); ui.install = e; if (ui.tab === 'me') render(); });
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW', err)));
 load().then(() => {
+  if (S.profile.start === '2026-12-04' && !S.meta.startMoved) { S.profile.start = '2026-12-05'; S.meta.startMoved = true; save('profile'); save('meta'); }
   const h = location.hash.slice(1);
   if (h.startsWith('setup=')) { try { applyCode('IB:' + decodeURIComponent(h.slice(6))); } catch (e) {} history.replaceState(null, '', location.pathname); }
   ['today', 'plan', 'progress', 'me'].includes(h) && (ui.tab = h);
