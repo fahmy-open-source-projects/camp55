@@ -1,12 +1,13 @@
 {
 'use strict';
 const { days: DAYS, exmap: EXMAP } = window.CAMP;
+const PLAN = window.CAMP.plan || 1;
 const TOTAL = DAYS.length;
 const DAY_MS = 86400000;
 const AR_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-const SHORT = { 'Push Strength': 'Push S', 'Pull Strength': 'Pull S', 'Legs Strength': 'Legs S', 'Recovery': 'Recovery',
+const SHORT = { 'Push Strength': 'Push S', 'Pull Strength': 'Pull S', 'Legs Strength': 'Legs S', 'Recovery': 'Recovery', 'Rest': 'Rest',
   'Push Hypertrophy': 'Push H', 'Pull Hypertrophy': 'Pull H', 'Legs Hypertrophy': 'Legs H' };
-const DEFAULT_PROFILE = { start: '2026-12-05', weight: null, height: null, age: null, sex: 'M', bmr: null, smm: null, fat: null, pbf: null, visceral: null, ibDate: '' };
+const DEFAULT_PROFILE = { start: window.CAMP.start || '2026-12-05', weight: null, height: null, age: null, sex: 'M', bmr: null, smm: null, fat: null, pbf: null, visceral: null, ibDate: '' };
 
 /* ---------- storage: IndexedDB + localStorage mirror ---------- */
 const DB = (() => {
@@ -37,11 +38,12 @@ const DB = (() => {
         t.oncomplete = () => res(out); t.onerror = () => rej(t.error);
       });
     },
+    del: k => tx('readwrite', s => { s.delete(k); }),
     clear: () => tx('readwrite', s => { s.clear(); })
   };
 })();
 
-const S = { profile: { ...DEFAULT_PROFILE }, logs: {}, inbody: [], meta: {} };
+const S = { profile: { ...DEFAULT_PROFILE }, logs: {}, inbody: [], meta: {}, archive: [] };
 const ui = { tab: 'today', day: null, timer: null, rest: null, restTimer: null, install: null };
 const dirty = new Set(); let saveT = null;
 function save(key) {
@@ -57,6 +59,8 @@ async function flush() {
       if (k === 'profile') await DB.set('profile', S.profile);
       else if (k === 'inbody') await DB.set('inbody', S.inbody);
       else if (k === 'meta') await DB.set('meta', S.meta);
+      else if (k === 'archive') await DB.set('archive', S.archive);
+      else if (k.startsWith('del:')) await DB.del(k.slice(4));
       else if (k.startsWith('day:')) await DB.set(k, S.logs[+k.slice(4)]);
     }
   } catch (e) { console.error('IDB save failed', e); }
@@ -69,12 +73,29 @@ async function flush() {
 window.addEventListener('pagehide', () => { if (dirty.size) flush(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && dirty.size) flush(); });
 
-function snapshot() { return { app: 'camp55', v: 1, exported: new Date().toISOString(), profile: S.profile, logs: S.logs, inbody: S.inbody }; }
+function snapshot() { return { app: 'camp55', v: 1, plan: PLAN, exported: new Date().toISOString(), profile: S.profile, logs: S.logs, inbody: S.inbody, archive: S.archive }; }
+/* a new plan reuses day numbers, so logs from an older plan move to the archive instead of landing on the wrong days */
+function archiveLogs(fromPlan, start, logs) {
+  if (logs && Object.keys(logs).length) S.archive.push({ plan: fromPlan, start, archived: new Date().toISOString(), logs });
+  save('archive');
+}
+function migratePlan() {
+  archiveLogs(S.meta.plan || 1, S.profile.start, S.logs);
+  Object.keys(S.logs).forEach(n => save('del:day:' + n));
+  S.logs = {};
+  S.profile.start = window.CAMP.start || S.profile.start;
+  S.meta.plan = PLAN;
+  save('profile'); save('meta');
+}
 function restore(o) {
   if (!o || o.app !== 'camp55') throw new Error('Not a Camp 55 backup');
   S.profile = { ...DEFAULT_PROFILE, ...(o.profile || {}) };
-  S.logs = o.logs || {}; S.inbody = o.inbody || [];
-  save('profile'); save('inbody');
+  S.inbody = o.inbody || [];
+  if (Array.isArray(o.archive)) S.archive = o.archive;
+  if ((o.plan || 1) < PLAN) { archiveLogs(o.plan || 1, S.profile.start, o.logs); S.logs = {}; S.profile.start = window.CAMP.start || S.profile.start; }
+  else S.logs = o.logs || {};
+  S.meta.plan = PLAN;
+  save('profile'); save('inbody'); save('archive'); save('meta');
   Object.keys(S.logs).forEach(n => save('day:' + n));
 }
 async function load() {
@@ -86,6 +107,7 @@ async function load() {
   if (all.profile) S.profile = { ...DEFAULT_PROFILE, ...all.profile };
   if (all.inbody) S.inbody = all.inbody;
   if (all.meta) S.meta = all.meta;
+  if (all.archive) S.archive = all.archive;
   for (const k in all) if (k.startsWith('day:')) S.logs[+k.slice(4)] = all[k];
 }
 
@@ -383,7 +405,7 @@ function renderPlan() {
     for (let k = 0; k < 7; k++) {
       const n = w * 7 + k + 1; if (n > TOTAL) { h += '<span></span>'; continue; }
       const P = plan(n); const st = dayStatus(n);
-      const cls = [P.title === 'Recovery' ? 'rec' : '', st === 'beyond' ? 'done beyond' : st === 'short' ? 'part' : st, n === tn ? 'now' : ''].join(' ').trim();
+      const cls = [(P.title === 'Recovery' || P.title === 'Rest') ? 'rec' : '', st === 'beyond' ? 'done beyond' : st === 'short' ? 'part' : st, n === tn ? 'now' : ''].join(' ').trim();
       h += `<button class="${cls}" data-act="open" data-n="${n}"><b>${n}${P.sessions.length === 2 ? '<i class="two">··</i>' : ''}</b><span>${SHORT[P.title]}</span></button>`;
     }
     h += `</div>`;
@@ -778,7 +800,7 @@ function stopRest() { clearInterval(ui.restTimer); $rest.hidden = true; ui.rest 
 
 /* ---------- guide ---------- */
 const GUIDE = [
-  ['How to use', 'السبت والأحد والثلاثاء والخميس زيارتان في أول سبعة أسابيع، والسبت الحديد الساعة 12 الضهر. في أيام الشغل من الأحد للخميس مفيش ولا زيارة بين 9 الصبح و5 العصر: زيارة الصبح الساعة 6:15 قبل الشغل، وزيارة المسا الساعة 6 أو 6:30. الاثنين والأربعاء والجمعة زيارة واحدة مساءً، والجمعة الساعة 6:30 بالليل لأن الجيم يفتح بعد الساعة 3 عصراً. آخر ستة أيام زيارة واحدة. المواعيد مقترحة من 5 ديسمبر؛ لو بدأت في سبت آخر حرّك التواريخ بنفس الترتيب.'],
+  ['How to use', '6 أيام جيم في الأسبوع، وكل يوم زيارتين: كارديو ومرونة الصبح الساعة 6:15 قبل الشغل، والحديد المسا الساعة 6:30. السبت الحديد الساعة 11:30 الضهر والكارديو 7:15 بالليل. الجمعة راحة من الجيم (مرونة خفيفة في البيت اختياري). أيام الشغل من الأحد للخميس مفيش ولا زيارة بين 9 الصبح و5 العصر. الترتيب ثابت كل أسبوع: الخميس Pull H، السبت Legs H، الأحد Push S، الاثنين Pull S، الثلاثاء Legs S، الأربعاء Push H. الخطة بتبدأ 17 ديسمبر وبتخلص 9 فبراير، وسجلات الخطة القديمة محفوظة في الـ backup.'],
   ['قواعد الحديد', 'التمارين وترتيبها من ملف برنامج الـ6 أيام Push Pull Legs، صفحات 3–15. عدد المجموعات والعدات مطابق للأصل في كل الأسابيع. العدات الأصلية محفوظة، باستثناء تحديد عدات رفع الرجل وزمن البلانك لأن الملف لم يحددها. العقلة والديبس بمساعدة أو وزن الجسم قبل إضافة الأوزان.'],
   ['', 'RIR يعني عدد العدات المتبقية قبل الفشل، والهدف RIR 1–2 في معظم المجموعات زي الأصل. لا تختبر أقصى وزن. زوّد الوزن بأصغر زيادة فقط عندما تكمل العدات بتكنيك جيد وبنفس RIR. الراحة 2–3 دقائق للمركبات الثقيلة و60–90 ثانية للعزل، و90–120 ثانية للمركبات المتوسطة.'],
   ['قواعد الكارديو والمفاصل', 'المشي بميل بسيط هو الأساس. ابدأ بسرعة 4–5 كم/ساعة وميل 1–3%، وزد تدريجياً حسب الراحة. لا تتعلق بالمقابض. السلم اختياري بسرعة منخفضة وخطوة كاملة، وليس في أيام الرجل. العجلة بديل ممتاز عند التعب؛ اضبط ارتفاع المقعد بحيث تبقى الركبة مثنية قليلاً عند أسفل الدواسة. لا يوجد كارديو مضمون أنه خالٍ من خطر الإصابة.'],
@@ -792,7 +814,7 @@ const GUIDE = [
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); ui.install = e; if (ui.tab === 'me') render(); });
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW', err)));
 load().then(() => {
-  if (S.profile.start === '2026-12-04' && !S.meta.startMoved) { S.profile.start = '2026-12-05'; S.meta.startMoved = true; save('profile'); save('meta'); }
+  if ((S.meta.plan || 1) < PLAN) migratePlan();
   const h = location.hash.slice(1);
   if (h.startsWith('setup=')) { try { applyCode('IB:' + decodeURIComponent(h.slice(6))); } catch (e) {} history.replaceState(null, '', location.pathname); }
   ['today', 'plan', 'progress', 'me'].includes(h) && (ui.tab = h);
